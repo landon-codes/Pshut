@@ -7,20 +7,37 @@ import std::io;
 excuse TOO_FEW_ELEMENT;
 
 // TODO: Make this function not assume success.
-fn void? create_dir(String dir)
+fn void? create_symlink(String file, String destination)
 {
-	String[] mkdirCommand = { "mkdir", "-p", dir };
+	String[] symlinkCommand = { "ln", "-s", file, destination };
 
-	Process proc = process::spawn(mkdirCommand)!!;
+	Process proc = process::spawn(symlinkCommand)!;
 	defer proc.destroy();
 
 	const sz BUFFER_SIZE = 1024;
 	char[BUFFER_SIZE] errorBuffer;
-	sz bytes_read        = proc.read_stderr(&errorBuffer, BUFFER_SIZE)!;
+	sz bytesRead         = proc.read_stderr(&errorBuffer, BUFFER_SIZE)!;
 
-	int exit_code = proc.join()!;
+	int exitCode = proc.join()!;
 
-	if (bytes_read > 0) io::printfn("Errors: %s", (String)errorBuffer[:bytes_read]);
+	if (bytesRead > 0) io::printfn("Errors: %s", (String)errorBuffer[:bytesRead]);
+}
+
+// TODO: Make this function not assume success.
+fn void? create_dir(String dir)
+{
+	String[] mkdirCommand = { "mkdir", "-p", dir };
+
+	Process proc = process::spawn(mkdirCommand)!;
+	defer proc.destroy();
+
+	const sz BUFFER_SIZE = 1024;
+	char[BUFFER_SIZE] errorBuffer;
+	sz bytesRead         = proc.read_stderr(&errorBuffer, BUFFER_SIZE)!;
+
+	int exitCode = proc.join()!;
+
+	if (bytesRead > 0) io::printfn("Errors: %s", (String)errorBuffer[:bytesRead]);
 }
 
 // TODO: Make this function not assume success.
@@ -39,13 +56,13 @@ fn void copy_app(String appPath, String targetOutput)
 
 	const sz BUFFER_SIZE = 1024;
 	char[BUFFER_SIZE] errorBuffer;
-	sz bytes_read        = proc.read_stderr(&errorBuffer, BUFFER_SIZE)!!;
+	sz bytesRead         = proc.read_stderr(&errorBuffer, BUFFER_SIZE)!!;
 
-	int exit_code = proc.join()!!;
+	int exitCode = proc.join()!!;
 
-	if (bytes_read > 0) io::printfn("Errors: %s", (String)errorBuffer[:bytes_read]);
+	if (bytesRead > 0) io::printfn("Errors: %s", (String)errorBuffer[:bytesRead]);
 
-	io::printfn("Copy command exited with code: %d", exit_code);
+	io::printfn("Copy command exited with code: %d", exitCode);
 }
 
 fn String? get_file_name(Path filePath)
@@ -84,12 +101,16 @@ fn void main(String[] args)
 
 	if (file::is_file(targetPath))
 	{
+		String fileBaseName = ((Path)targetPath).basename();
+
 		// Get's the output directory for the app
 		// TODO: Improve error handling
 		String outputDirectory = string::tformat("%s/%s", applicationDirectory, get_file_name((Path)targetPath)!!);
-		String outputFile      = string::tformat("%s/%s", outputDirectory, ((Path)targetPath).basename());
+		String outputFile      = string::tformat("%s/%s", outputDirectory, fileBaseName);
 
 		copy_app(targetPath, outputFile);
+
+		create_symlink(outputFile, string::tformat("%s/%s", pathDir, fileBaseName))!!;
 	}
 	else if (file::is_dir(targetPath))
 	{
