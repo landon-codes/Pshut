@@ -3,8 +3,10 @@ import std::os::process;
 import std::os::env;
 import std::core::mem;
 import std::io;
+import std::collections::list;
 
 excuse TOO_FEW_ELEMENT;
+excuse INVALID_ARGUMENT;
 
 // TODO: Make this function not assume success.
 fn void? create_symlink(String file, String destination)
@@ -21,6 +23,7 @@ fn void? create_symlink(String file, String destination)
 	int exitCode = proc.join()!;
 
 	if (bytesRead > 0) io::printfn("Errors: %s", (String)errorBuffer[:bytesRead]);
+	io::printfn("Create symlink command finished with code: %d", exitCode);
 }
 
 // TODO: Make this function not assume success.
@@ -38,6 +41,7 @@ fn void? create_dir(String dir)
 	int exitCode = proc.join()!;
 
 	if (bytesRead > 0) io::printfn("Errors: %s", (String)errorBuffer[:bytesRead]);
+	io::printfn("Create dir command finished with code: %d", exitCode);
 }
 
 // TODO: Make this function not assume success.
@@ -61,7 +65,6 @@ fn void copy_app(String appPath, String targetOutput)
 	int exitCode = proc.join()!!;
 
 	if (bytesRead > 0) io::printfn("Errors: %s", (String)errorBuffer[:bytesRead]);
-
 	io::printfn("Copy command exited with code: %d", exitCode);
 }
 
@@ -82,6 +85,28 @@ fn String? get_file_name(Path filePath)
 	if (indexAtExtension <= 1) return TOO_FEW_ELEMENT~;
 
 	return fileWithExtension[..indexAtExtension - 1];
+}
+
+fn PathList? get_executables(Path appDir)
+{
+	if (!file::is_dir(appDir)) return INVALID_ARGUMENT~;
+
+	List{Path} applications;
+	applications.init(mem);
+
+	PathList files = path::ls(tmem, appDir, no_dirs: true, no_symlinks: true, recursive: false)!;
+
+	foreach (file : files)
+	{
+		if (@ok(file.index_of_char('.'))) continue;
+
+		applications.push(file);
+	}
+
+	if (files.len() > 0) return (PathList)applications;
+
+	// Runs if no files are found.
+	return NOT_FOUND~;
 }
 
 fn void main(String[] args)
@@ -115,6 +140,21 @@ fn void main(String[] args)
 	else if (file::is_dir(targetPath))
 	{
 		copy_app(targetPath, applicationDirectory);
+
+		// Create symlinks for binaries.
+		PathList executables = get_executables((Path)targetPath)!!;
+		foreach (exec : executables)
+		{
+			String outputFile = string::tformat("%s/%s", pathDir, exec);
+			String originalFile = string::tformat(
+				"%s/%s/%s",
+				applicationDirectory,
+				((Path)targetPath).basename(),
+				exec
+			);
+
+			create_symlink(originalFile, outputFile)!!;
+		}
 	}
 	else
 	{
