@@ -1,0 +1,12 @@
+{
+  "langrev": "0.8.0",
+  "authors": ["landon-codes"],
+  "version": "0.0.0",
+  "sources": ["src/**"],
+  "output": "build/",
+  "targets": {
+    "pshut": {
+      "type": "executable"
+    }
+  }
+}
