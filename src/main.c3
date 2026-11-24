@@ -115,6 +115,35 @@ fn PathList? get_executables(Path appDir)
 	return NOT_FOUND~;
 }
 
+fn void install_file(Path targetPath, String applicationDirectory, String pathDir)
+{
+	String fileBaseName = targetPath.basename();
+
+	// Get's the output directory for the app
+	// TODO: Improve error handling
+	String outputDirectory = string::tformat("%s/%s", applicationDirectory, get_file_name(targetPath)!!);
+	String outputFile      = string::tformat("%s/%s", outputDirectory, fileBaseName);
+
+	copy_app(targetPath, outputFile);
+
+	create_symlink(outputFile, string::tformat("%s/%s", pathDir, fileBaseName))!!;
+}
+
+fn void install_folder(Path targetPath, String applicationDirectory, String pathDir)
+{
+	copy_app(targetPath, applicationDirectory);
+
+	// Create symlinks for binaries.
+	PathList executables = get_executables((Path)targetPath)!!;
+	foreach (exec : executables)
+	{
+		String outputFile   = string::tformat("%s/%s", pathDir, exec);
+		String originalFile = string::tformat("%s/%s/%s", applicationDirectory, ((Path)targetPath).basename(), exec);
+
+		create_symlink(originalFile, outputFile)!!;
+	}
+}
+
 fn void main(String[] args)
 {
 	if (args.len < 2)
@@ -132,35 +161,11 @@ fn void main(String[] args)
 
 	if (file::is_file(targetPath))
 	{
-		String fileBaseName = ((Path)targetPath).basename();
-
-		// Get's the output directory for the app
-		// TODO: Improve error handling
-		String outputDirectory = string::tformat("%s/%s", applicationDirectory, get_file_name((Path)targetPath)!!);
-		String outputFile      = string::tformat("%s/%s", outputDirectory, fileBaseName);
-
-		copy_app(targetPath, outputFile);
-
-		create_symlink(outputFile, string::tformat("%s/%s", pathDir, fileBaseName))!!;
+		install_file((Path)targetPath, applicationDirectory, pathDir);
 	}
 	else if (file::is_dir(targetPath))
 	{
-		copy_app(targetPath, applicationDirectory);
-
-		// Create symlinks for binaries.
-		PathList executables = get_executables((Path)targetPath)!!;
-		foreach (exec : executables)
-		{
-			String outputFile = string::tformat("%s/%s", pathDir, exec);
-			String originalFile = string::tformat(
-				"%s/%s/%s",
-				applicationDirectory,
-				((Path)targetPath).basename(),
-				exec
-			);
-
-			create_symlink(originalFile, outputFile)!!;
-		}
+		install_folder((Path)targetPath, applicationDirectory, pathDir);
 	}
 	else
 	{
