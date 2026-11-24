@@ -73,15 +73,21 @@ fn String? get_file_name(Path filePath)
 	String fileWithExtension = filePath.basename();
 
 	// Find the character where extension begins
-	int indexAtExtension = 0;
+	int indexAtExtension  = 0;
+	bool missingExtension = true;
 	foreach (index, character : fileWithExtension)
 	{
 		if (character != '.') continue;
 
 		indexAtExtension = (int)index;
+		missingExtension = false;
 		break;
 	}
 
+	// Returns the name of the file if no extension if given.
+	if (missingExtension) return fileWithExtension;
+
+	// Throws an error if the `.` is found too early.
 	if (indexAtExtension <= 1) return TOO_FEW_ELEMENT~;
 
 	return fileWithExtension[..indexAtExtension - 1];
