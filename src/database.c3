@@ -2,6 +2,7 @@ module database;
 import std::encoding::json;
 import std::collections::object;
 import std::io;
+import pshut;
 
 fn Path? get_database_path(Allocator allocator)
 {
@@ -20,9 +21,8 @@ fn void initialize_database()
 		if (path::exists(databasePath)) return;
 
 		// Writes an empty json file.
-		File databaseFile = file::open(databasePath, "w")!!;
-		defer databaseFile.close()!!;
-		databaseFile.write("{}")!!;
+		(void)pshut::create_dir(databasePath.parent());
+		file::save(databasePath, "[]")!!;
 	};
 }
 
@@ -56,5 +56,23 @@ fn void? write_database(Object* database)
 		defer databaseFile.close();
 
 		json::marshal_to(&databaseFile, database, json::JsonIndent.SPACE_3)!;
+	};
+}
+
+fn void? add_entry(String appName, String appDirectory)
+{
+	@pool()
+	{
+		Object* databaseContent = read_database(tmem)!;
+
+		Object* applicationEntry = object::new_obj(tmem);
+		applicationEntry.set("Name", appName);
+		applicationEntry.set("Installation Directory", appDirectory);
+		applicationEntry.set("Date Installed", pshut::get_current_date(tmem));
+
+		databaseContent.push_object(applicationEntry);
+		write_database(databaseContent)!;
+
+		io::printn("Database updated.");
 	};
 }

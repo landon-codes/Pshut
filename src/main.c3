@@ -4,6 +4,8 @@ import std::os::env;
 import std::core::mem;
 import std::io;
 import std::collections::list;
+import std::time;
+import database;
 
 excuse TOO_FEW_ELEMENT;
 excuse INVALID_ARGUMENT;
@@ -115,26 +117,39 @@ fn PathList? get_executables(Path appDir)
 	return NOT_FOUND~;
 }
 
-fn void install_file(Path targetPath, String applicationDirectory, String pathDir)
+fn String get_current_date(Allocator allocator)
 {
-	String fileBaseName = targetPath.basename();
+	DateTime now = datetime::now().to_local();
 
-	// Get's the output directory for the app
-	// TODO: Improve error handling
-	String outputDirectory = string::tformat("%s/%s", applicationDirectory, get_file_name(targetPath)!!);
-	String outputFile      = string::tformat("%s/%s", outputDirectory, fileBaseName);
-
-	copy_app(targetPath, outputFile);
-
-	create_symlink(outputFile, string::tformat("%s/%s", pathDir, fileBaseName))!!;
+	return string::format(allocator, "%04d/%02d/%02d", now.year, now.month.ordinal + 1, now.day);
 }
 
-fn void install_folder(Path targetPath, String applicationDirectory, String pathDir)
+fn void? install_file(Path targetPath, String applicationDirectory, String pathDir)
+{
+	@pool()
+	{
+		String fileBaseName    = targetPath.basename();
+		String applicationName = get_file_name(targetPath)!;
+
+		// Get's the output directory for the app
+		// TODO: Improve error handling
+		String outputDirectory = string::tformat("%s/%s", applicationDirectory, applicationName);
+		String outputFile      = string::tformat("%s/%s", outputDirectory, fileBaseName);
+
+		copy_app(targetPath, outputFile);
+
+		create_symlink(outputFile, string::tformat("%s/%s", pathDir, fileBaseName))!!;
+
+		database::add_entry(applicationName, outputDirectory)!;
+	};
+}
+
+fn void? install_folder(Path targetPath, String applicationDirectory, String pathDir)
 {
 	copy_app(targetPath, applicationDirectory);
 
 	// Create symlinks for binaries.
-	PathList executables = get_executables((Path)targetPath)!!;
+	PathList executables = get_executables((Path)targetPath)!;
 	foreach (exec : executables)
 	{
 		String outputFile   = string::tformat("%s/%s", pathDir, exec);
@@ -142,6 +157,20 @@ fn void install_folder(Path targetPath, String applicationDirectory, String path
 
 		create_symlink(originalFile, outputFile)!!;
 	}
+
+	// Tries to get the application name
+	String applicationName;
+	int pathLength = targetPath.len;
+	if (targetPath[pathLength - 1] == '/')
+	{
+		applicationName = targetPath.parent()!!;
+	}
+	else
+	{
+		applicationName = targetPath.basename();
+	}
+
+	database::add_entry(applicationName, targetPath)!!;
 }
 
 fn void main(String[] args)
@@ -161,11 +190,11 @@ fn void main(String[] args)
 
 	if (file::is_file(targetPath))
 	{
-		install_file((Path)targetPath, applicationDirectory, pathDir);
+		install_file((Path)targetPath, applicationDirectory, pathDir)!!;
 	}
 	else if (file::is_dir(targetPath))
 	{
-		install_folder((Path)targetPath, applicationDirectory, pathDir);
+		install_folder((Path)targetPath, applicationDirectory, pathDir)!!;
 	}
 	else
 	{
