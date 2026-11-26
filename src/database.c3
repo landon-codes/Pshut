@@ -4,6 +4,8 @@ import std::collections::object;
 import std::io;
 import pshut;
 
+excuse FAILED_TO_READ_DATABASE;
+
 fn Path? get_database_path(Allocator allocator)
 {
 	Path homeDir = path::home_directory(allocator)!;
@@ -18,11 +20,22 @@ fn void initialize_database()
 	{
 		Path databasePath = get_database_path(tmem)!!;
 
-		if (path::exists(databasePath)) return;
+		if (path::exists(databasePath))
+		{
+			// Tries to check if the file is in a valid format.
+			String fileContent = (String)file::load(tmem, databasePath)!!;
 
-		// Writes an empty json file.
-		(void)pshut::create_dir(databasePath.parent());
-		file::save(databasePath, "[]")!!;
+			if (fileContent != "") return;
+
+			(void)pshut::create_dir(databasePath.parent());
+			file::save(databasePath, "[]")!!;
+		}
+		else
+		{
+			// Writes an empty json file.
+			(void)pshut::create_dir(databasePath.parent());
+			file::save(databasePath, "[]")!!;
+		}
 	};
 }
 
@@ -59,11 +72,35 @@ fn void? write_database(Object* database)
 	};
 }
 
+fn bool? database_contains_app(String appName) @private
+{
+	@pool()
+	{
+		Object*? databaseContent = read_database(tmem);
+
+		if (try databaseContent)
+		{
+			for (int i = 0; i < databaseContent.len(); i++)
+			{
+				Object* currentApp = databaseContent.get_at(i);
+				if (currentApp.get_string("Name")! == appName) return true;
+			}
+
+			// Runs only if no application with the given name has been found
+			return false;
+		}
+	};
+
+	return FAILED_TO_READ_DATABASE~;
+}
+
 fn void? add_entry(String appName, String appDirectory)
 {
 	@pool()
 	{
 		Object* databaseContent = read_database(tmem)!;
+
+		if (database_contains_app(appName)!) return;
 
 		Object* applicationEntry = object::new_obj(tmem);
 		applicationEntry.set("Name", appName);
