@@ -1,4 +1,4 @@
-module database;
+module pshut::database;
 import std::encoding::json;
 import std::collections::object;
 import std::io;
@@ -27,13 +27,13 @@ fn void initialize_database()
 
 			if (fileContent != "") return;
 
-			(void)pshut::create_dir(databasePath.parent());
+			(void)tools::create_dir(databasePath.parent());
 			file::save(databasePath, "[]")!!;
 		}
 		else
 		{
 			// Writes an empty json file.
-			(void)pshut::create_dir(databasePath.parent());
+			(void)tools::create_dir(databasePath.parent());
 			file::save(databasePath, "[]")!!;
 		}
 	};
@@ -105,7 +105,7 @@ fn void? add_entry(String appName, String appDirectory)
 		Object* applicationEntry = object::new_obj(tmem);
 		applicationEntry.set("Name", appName);
 		applicationEntry.set("Installation Directory", appDirectory);
-		applicationEntry.set("Date Installed", pshut::get_current_date(tmem));
+		applicationEntry.set("Date Installed", tools::get_current_date(tmem));
 
 		databaseContent.push_object(applicationEntry);
 		write_database(databaseContent)!;
