@@ -27,31 +27,36 @@ fn void? install_file(Path targetPath, String applicationDirectory, String pathD
 
 fn void? install_folder(Path targetPath, String applicationDirectory, String pathDir)
 {
-	tools::copy_app(targetPath, applicationDirectory);
-
-	// Create symlinks for binaries.
-	PathList executables = tools::get_executables((Path)targetPath)!;
-	foreach (exec : executables)
+	@pool()
 	{
-		String outputFile   = string::tformat("%s/%s", pathDir, exec);
-		String originalFile = string::tformat("%s/%s/%s", applicationDirectory, ((Path)targetPath).basename(), exec);
+		tools::copy_app(targetPath, applicationDirectory);
 
-		tools::create_symlink(originalFile, outputFile)!!;
-	}
+		// Create symlinks for binaries.
+		PathList executables = tools::get_executables((Path)targetPath)!;
+		foreach (exec : executables)
+		{
+			String outputFile   = string::tformat("%s/%s", pathDir, exec);
+			String originalFile = string::tformat("%s/%s/%s", applicationDirectory, ((Path)targetPath).basename(), exec);
 
-	// Tries to get the application name
-	String applicationName;
-	int pathLength = targetPath.len;
-	if (targetPath[pathLength - 1] == '/')
-	{
-		applicationName = targetPath.parent()!!;
-	}
-	else
-	{
-		applicationName = targetPath.basename();
-	}
+			tools::create_symlink(originalFile, outputFile)!!;
+		}
 
-	database::add_entry(applicationName, targetPath)!!;
+		// Tries to get the application name
+		String applicationName;
+		int pathLength = targetPath.len;
+		if (targetPath[pathLength - 1] == '/')
+		{
+			applicationName = targetPath.parent()!!;
+		}
+		else
+		{
+			applicationName = targetPath.basename();
+		}
+
+		String installationDirectory = string::tformat("%s/%s", applicationDirectory, applicationName);
+
+		database::add_entry(applicationName, installationDirectory)!!;
+	};
 }
 
 fn void main(String[] args)
