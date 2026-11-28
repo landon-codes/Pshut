@@ -70,6 +70,31 @@ fn void copy_app(String appPath, String targetOutput)
 	io::printfn("Copy command exited with code: %d", exitCode);
 }
 
+fn void delete_path(String path, bool isDir)
+{
+	String[] deleteCommand;
+	if (isDir)
+	{
+		deleteCommand = { "rm", path, "-r" };
+	}
+	else
+	{
+		deleteCommand = { "rm", path };
+	}
+
+	Process proc = process::spawn(deleteCommand)!!;
+	defer proc.destroy();
+
+	const sz BUFFER_SIZE = 1024;
+	char[BUFFER_SIZE] errorBuffer;
+	sz bytesRead         = proc.read_stderr(&errorBuffer, BUFFER_SIZE)!!;
+
+	int exitCode = proc.join()!!;
+
+	if (bytesRead > 0) io::printfn("Errors: %s", (String)errorBuffer[:bytesRead]);
+	io::printfn("File deletion exited with code: %d", exitCode);
+}
+
 fn String? get_file_name(Path filePath)
 {
 	String fileWithExtension = filePath.basename();

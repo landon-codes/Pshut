@@ -5,6 +5,7 @@ import std::io;
 import pshut;
 
 excuse FAILED_TO_READ_DATABASE;
+excuse DATABASE_MALFORMED;
 
 fn Path? get_database_path(Allocator allocator)
 {
@@ -72,7 +73,7 @@ fn void? write_database(Object* database)
 	};
 }
 
-fn bool? database_contains_app(String appName) @private
+fn bool? database_contains_app(String appName)
 {
 	@pool()
 	{
@@ -82,8 +83,17 @@ fn bool? database_contains_app(String appName) @private
 		{
 			for (int i = 0; i < databaseContent.len(); i++)
 			{
-				Object* currentApp = databaseContent.get_at(i);
-				if (currentApp.get_string("Name")! == appName) return true;
+				Object* currentApp     = databaseContent.get_at(i);
+				String? currentAppName = currentApp.get_string("Name");
+
+				if (try currentAppName)
+				{
+					if (appName == currentAppName) return true;
+				}
+				else
+				{
+					return DATABASE_MALFORMED~;
+				}
 			}
 
 			// Runs only if no application with the given name has been found
@@ -109,6 +119,38 @@ fn void? add_entry(String appName, String appDirectory)
 
 		databaseContent.push_object(applicationEntry);
 		write_database(databaseContent)!;
+
+		io::printn("Database updated.");
+	};
+}
+
+fn void remove_entry(String appName)
+{
+	// DEBUG
+	io::printfn("App name: %s", appName);
+
+	@pool()
+	{
+		Object* databaseContent = read_database(tmem)!!;
+
+		if (!database_contains_app(appName)!!) return;
+
+		for (int i = 0; i < databaseContent.len(); i++)
+		{
+			Object* currentEntry = databaseContent.get_at(i);
+
+			if (currentEntry.get_string("Name")!! == appName)
+			{
+				databaseContent.array.remove_at(i);
+
+				// DEBUG
+				io::printfn("Entry removed at index %d", i);
+
+				break;
+			}
+		}
+
+		write_database(databaseContent)!!;
 
 		io::printn("Database updated.");
 	};

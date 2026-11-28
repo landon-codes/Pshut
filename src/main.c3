@@ -3,7 +3,10 @@ module pshut;
 import std::io;
 import std::io::path;
 import std::os::env;
+import std::collections::object;
 import pshut::database;
+
+excuse APP_NOT_FOUND;
 
 fn void? install_file(Path targetPath, String applicationDirectory, String pathDir)
 {
@@ -35,8 +38,13 @@ fn void? install_folder(Path targetPath, String applicationDirectory, String pat
 		PathList executables = tools::get_executables((Path)targetPath)!;
 		foreach (exec : executables)
 		{
-			String outputFile   = string::tformat("%s/%s", pathDir, exec);
-			String originalFile = string::tformat("%s/%s/%s", applicationDirectory, ((Path)targetPath).basename(), exec);
+			String outputFile = string::tformat("%s/%s", pathDir, exec);
+			String originalFile = string::tformat(
+				"%s/%s/%s",
+				applicationDirectory,
+				((Path)targetPath).basename(),
+				exec
+			);
 
 			tools::create_symlink(originalFile, outputFile)!!;
 		}
@@ -59,6 +67,56 @@ fn void? install_folder(Path targetPath, String applicationDirectory, String pat
 	};
 }
 
+fn void? install_application(Path targetPath, Path applicationDirectory, Path pathDirectory)
+{
+	if (file::is_file(targetPath))
+	{
+		install_file(targetPath, applicationDirectory, pathDirectory)!!;
+	}
+	else if (file::is_dir(targetPath))
+	{
+		install_folder((Path)targetPath, applicationDirectory, pathDirectory)!!;
+	}
+	else
+	{
+		io::printfn("The file %s does not appear to exist.", targetPath);
+		io::printn("\npshut <application_path>");
+	}
+}
+
+fn void? uninstall_app(String applicationName, String pathDir)
+{
+	@pool()
+	{
+		bool databaseContainsApp = database::database_contains_app(applicationName)!;
+		if (!databaseContainsApp) return APP_NOT_FOUND~;
+
+		Object* databaseContent = database::read_database(tmem)!;
+		Object* applicationEntry;
+
+		// Get's the application
+		for (int i = 0; i < databaseContent.len(); i++)
+		{
+			Object* currentApp = databaseContent.get_at(i);
+			if (currentApp.get_string("Name")!! == applicationName) applicationEntry = currentApp;
+		}
+
+		Path installationDirectory = (Path)applicationEntry.get_string("Installation Directory")!;
+		PathList executables       = tools::get_executables(installationDirectory)!;
+
+		// Removes the apps from the path
+		foreach (executable : executables)
+		{
+			String pathExecutable = string::tformat("%s/%s", pathDir, executable);
+			tools::delete_path(pathExecutable, isDir: false);
+		}
+
+		// Removes the installed directory
+		tools::delete_path(installationDirectory, isDir: true);
+		database::remove_entry(applicationName);
+	};
+}
+
 fn void main(String[] args)
 {
 	if (args.len < 2)
@@ -68,22 +126,20 @@ fn void main(String[] args)
 	}
 
 	// These paths are hardcoded for now but wil be changed later.
-	String homeDir              = env::tget_var("HOME")!!;
-	String applicationDirectory = string::tformat("%s/Apps", homeDir);
-	String pathDir              = string::tformat("%s/.local/bin", homeDir);
+	Path homeDir              = (Path)env::tget_var("HOME")!!;
+	Path applicationDirectory = (Path)string::tformat("%s/Apps", homeDir);
+	Path pathDir              = (Path)string::tformat("%s/.local/bin", homeDir);
 
-	String targetPath = args[1];
+	String command = args[1];
 
-	if (file::is_file(targetPath))
+	if (command == "-u" || command == "--uninstall")
 	{
-		install_file((Path)targetPath, applicationDirectory, pathDir)!!;
-	}
-	else if (file::is_dir(targetPath))
-	{
-		install_folder((Path)targetPath, applicationDirectory, pathDir)!!;
+		if (args.len < 3) io::printn("Please specify which application to uninstall.\n\npshut -u <application_name>");
+
+		uninstall_app(args[2], pathDir)!!;
 	}
 	else
 	{
-		io::printfn("The file %s does not appear to exist.", targetPath);
+		install_application((Path)command, applicationDirectory, pathDir)!!;
 	}
 }
