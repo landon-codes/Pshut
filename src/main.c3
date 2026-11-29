@@ -134,7 +134,17 @@ fn void main(String[] args)
 
 	if (command == "-u" || command == "--uninstall")
 	{
-		if (args.len < 3) io::printn("Please specify which application to uninstall.\n\npshut -u <application_name>");
+		if (args.len < 3)
+		{
+			io::printn("Please specify which application to uninstall.\n\npshut -u <application_name>");
+			return;
+		}
+
+		if (!database::database_contains_app(args[2])!!)
+		{
+			io::printn("That app is not installed.");
+			return;
+		}
 
 		uninstall_app(args[2], pathDir)!!;
 	}
@@ -153,8 +163,26 @@ fn void main(String[] args)
 			io::printfn("%s", entry.get_string("Name")!!);
 		}
 	}
-	else
+	else // To install an application.
 	{
+		// Get's the name of the app
+		String appName;
+		int pathLen = command.len;
+		if (command[pathLen - 1] == '/')
+		{
+			appName = ((Path)command).parent()!!;
+		}
+		else
+		{
+			appName = ((Path)command).basename();
+		}
+
+		if (database::database_contains_app(appName)!!)
+		{
+			io::printn("That app is already installed.\n Use `-u` to update it.");
+			return;
+		}
+
 		install_application((Path)command, applicationDirectory, pathDir)!!;
 	}
 }
