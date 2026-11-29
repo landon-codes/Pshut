@@ -138,6 +138,21 @@ fn void main(String[] args)
 
 		uninstall_app(args[2], pathDir)!!;
 	}
+	else if (command == "-l" || command == "--list")
+	{
+		Object* databaseContent = database::read_database(tmem)!!;
+
+		if (databaseContent.len() <= 0)
+		{
+			io::printn("Nothing is installed.");
+			return;
+		}
+
+		foreach (entry : databaseContent.array)
+		{
+			io::printfn("%s", entry.get_string("Name")!!);
+		}
+	}
 	else
 	{
 		install_application((Path)command, applicationDirectory, pathDir)!!;
