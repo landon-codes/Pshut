@@ -120,6 +120,20 @@ fn String? get_file_name(Path filePath)
 	return fileWithExtension[..indexAtExtension - 1];
 }
 
+fn String get_app_name(Path filePath)
+{
+	int pathLen = filePath.len;
+
+	if (filePath[pathLen - 1] == '/')
+	{
+		return get_file_name((Path)filePath.parent()!!)!!;
+	}
+	else
+	{
+		return get_file_name((Path)filePath.basename())!!;
+	}
+}
+
 fn PathList? get_executables(Path appDir)
 {
 	if (!file::is_dir(appDir)) return INVALID_ARGUMENT~;

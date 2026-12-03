@@ -126,9 +126,6 @@ fn void? add_entry(String appName, String appDirectory)
 
 fn void remove_entry(String appName)
 {
-	// DEBUG
-	io::printfn("App name: %s", appName);
-
 	@pool()
 	{
 		Object* databaseContent = read_database(tmem)!!;
@@ -142,10 +139,6 @@ fn void remove_entry(String appName)
 			if (currentEntry.get_string("Name")!! == appName)
 			{
 				databaseContent.array.remove_at(i);
-
-				// DEBUG
-				io::printfn("Entry removed at index %d", i);
-
 				break;
 			}
 		}

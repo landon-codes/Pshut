@@ -140,13 +140,15 @@ fn void main(String[] args)
 			return;
 		}
 
-		if (!database::database_contains_app(args[2])!!)
+		String applicationPath = args[2];
+
+		if (!database::database_contains_app(applicationPath)!!)
 		{
 			io::printn("That app is not installed.");
 			return;
 		}
 
-		uninstall_app(args[2], pathDir)!!;
+		uninstall_app(applicationPath, pathDir)!!;
 	}
 	else if (command == "-l" || command == "--list")
 	{
@@ -163,23 +165,35 @@ fn void main(String[] args)
 			io::printfn("%s", entry.get_string("Name")!!);
 		}
 	}
+	else if (command == "-n" || command == "--new" || command == "--update")
+	{
+		if (args.len < 3)
+		{
+			io::printn("Please specify the path for the application used to update.\n\npshut -n <application_name>");
+			return;
+		}
+
+		// Get the name of the app
+		Path appPath   = (Path)args[2];
+		String appName = tools::get_app_name(appPath);
+
+		if (!database::database_contains_app(appName)!!)
+		{
+			io::printn("That app is not installed.\nRun 'pshut -l' to see what applications that are installed.");
+			return;
+		}
+
+		uninstall_app(appName, pathDir)!!;
+		install_application(appPath, applicationDirectory, pathDir)!!;
+	}
 	else // To install an application.
 	{
 		// Get's the name of the app
-		String appName;
-		int pathLen = command.len;
-		if (command[pathLen - 1] == '/')
-		{
-			appName = ((Path)command).parent()!!;
-		}
-		else
-		{
-			appName = ((Path)command).basename();
-		}
+		String appName = tools::get_app_name((Path)command);
 
 		if (database::database_contains_app(appName)!!)
 		{
-			io::printn("That app is already installed.\n Use `-u` to update it.");
+			io::printn("That app is already installed.\n Use `-n` to update it.");
 			return;
 		}
 
