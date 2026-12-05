@@ -1,5 +1,5 @@
 # Pshut
-Pshut is an opinionated application manager for Linux systems.
+Pshut is a minimal application manager for Linux systems.
 It is used to install, uninstall, and update user-level applications.
 
 Pshut cannot pull applications from the web, or from repositories.
@@ -17,7 +17,7 @@ without an extension). Any executables found are automatically added to the path
 When saving a single application, Pshut copies the application to the application
 directory and adds that file to the path.
 
-Pshut keeps a log file at `~./local/share/pshut` which keeps track of the installed
+Pshut keeps a log file at `~/.local/share/pshut` which keeps track of the installed
 applications.
 
 ## Installation
